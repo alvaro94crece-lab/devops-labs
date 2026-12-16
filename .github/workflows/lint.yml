@@ -1,0 +1,22 @@
+name: lint
+
+# Revisa los scripts de todos los labs en cada push. Si un script de Bash
+# tiene un error típico (variables sin comillas, comandos mal escritos...)
+# el commit sale en rojo en GitHub.
+on:
+  push:
+  pull_request:
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          ficheros=$(git ls-files '*.sh')
+          if [ -z "$ficheros" ]; then
+            echo "no hay scripts todavía"
+            exit 0
+          fi
+          shellcheck $ficheros
