@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+#
+# pre-receive - protege la rama main del repositorio remoto
+#
+# Git ejecuta este hook en el servidor antes de aceptar un push. Recibe por
+# la entrada estandar una linea por cada rama que se quiere actualizar:
+#
+#   <hash antiguo> <hash nuevo> <rama>
+#
+# Si el hook sale con un codigo distinto de 0, se rechaza el push entero.
+# Aqui se usa para imitar una regla de proteccion de rama de GitHub:
+#   - main no se puede borrar;
+#   - en main no se puede hacer push forzado (reescribir historia);
+#   - a main solo se llega con un merge (lo mas parecido a "solo por PR").
+#
+# Instalacion: copiarlo a hooks/ del repositorio bare y darle permisos de
+# ejecucion.
+#
+# Autor: Alvaro Blanco Garay
+
+estado=0
+
+while read -r antiguo nuevo rama; do
+    [[ $rama == refs/heads/main ]] || continue
+
+    # Un hash todo ceros significa "no existe": borrar la rama o crearla
+    if [[ $nuevo =~ ^0+$ ]]; then
+        echo "RECHAZADO: main no se puede borrar" >&2
+        estado=1
+        continue
+    fi
+    [[ $antiguo =~ ^0+$ ]] && continue
+
+    # Push forzado: el main que habia ya no forma parte del nuevo
+    if ! git merge-base --is-ancestor "$antiguo" "$nuevo"; then
+        echo "RECHAZADO: push forzado a main. Se perderian commits:" >&2
+        git log --oneline "$nuevo..$antiguo" >&2
+        estado=1
+        continue
+    fi
+
+    # Cada commit que entra directamente en main (siguiendo el primer
+    # padre) tiene que ser un merge, es decir, tener dos padres.
+    for commit in $(git rev-list --first-parent "$antiguo..$nuevo"); do
+        padres=$(git rev-list --no-walk --parents "$commit" | wc -w)
+        if (( padres < 3 )); then
+            echo "RECHAZADO: $(git log -1 --format='%h %s' "$commit")" >&2
+            echo "  A main solo se sube con un merge desde una rama (git merge --no-ff)." >&2
+            estado=1
+        fi
+    done
+done
+
+exit $estado
