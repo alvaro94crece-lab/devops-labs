@@ -9,10 +9,6 @@
 #
 # Autor: Alvaro Blanco Garay
 
-# Las funciones de abajo se llaman a traves de comprobar(), y shellcheck
-# no lo ve: cree que no se usan.
-# shellcheck disable=SC2317
-
 REMOTO=/tmp/lab-git/remoto/web-tienda.git
 fallos=0
 
@@ -21,33 +17,31 @@ if [[ ! -d $REMOTO ]]; then
     exit 1
 fi
 
-comprobar() {
-    # comprobar "descripcion" comando...
-    local desc=$1
-    shift
-    if "$@" > /dev/null 2>&1; then
-        echo "OK     $desc"
-    else
-        echo "FALLO  $desc"
-        fallos=$((fallos + 1))
-    fi
-}
+ok() { echo "OK     $1"; }
+fallo() { echo "FALLO  $1"; fallos=$((fallos + 1)); }
 
-conf() { git -C "$REMOTO" show main:nginx/tienda.conf; }
+conf() { git -C "$REMOTO" show main:nginx/tienda.conf 2>/dev/null; }
 hay_en_conf() { conf | grep -qF -- "$1"; }
-sin_marcas() { ! git -C "$REMOTO" grep -qE '^(<<<<<<<|>>>>>>>|\|\|\|\|\|\|\|)' main; }
-ultimo_es_merge() { (( $(git -C "$REMOTO" rev-list --no-walk --parents main | wc -w) == 3 )); }
-solo_main() { [[ $(git -C "$REMOTO" for-each-ref --format='%(refname)' refs/heads/) == refs/heads/main ]]; }
 
-comprobar "hook pre-receive instalado y ejecutable"   test -x "$REMOTO/hooks/pre-receive"
-comprobar "el commit de Ana (www) esta en main"       hay_en_conf "www.tienda.example.com"
-comprobar "el commit de Bruno (--exclude) en main"    git -C "$REMOTO" grep -q -- "--exclude .git" main -- desplegar.sh
-comprobar "cabeceras de seguridad en main"            hay_en_conf "X-Content-Type-Options"
-comprobar "cache de estaticos en main"                hay_en_conf "expires 7d"
-comprobar "nginx vuelve a escuchar en el 80"          hay_en_conf "listen 80;"
-comprobar "sin marcas de conflicto en main"           sin_marcas
-comprobar "el ultimo commit de main es un merge"      ultimo_es_merge
-comprobar "ramas de feature borradas del remoto"      solo_main
+if test -x "$REMOTO/hooks/pre-receive"; then ok "hook pre-receive instalado y ejecutable"; else fallo "hook pre-receive instalado y ejecutable"; fi
+
+if hay_en_conf "www.tienda.example.com"; then ok "el commit de Ana (www) esta en main"; else fallo "el commit de Ana (www) esta en main"; fi
+
+if git -C "$REMOTO" grep -q -- "--exclude .git" main -- desplegar.sh; then ok "el commit de Bruno (--exclude) en main"; else fallo "el commit de Bruno (--exclude) en main"; fi
+
+if hay_en_conf "X-Content-Type-Options"; then ok "cabeceras de seguridad en main"; else fallo "cabeceras de seguridad en main"; fi
+
+if hay_en_conf "expires 7d"; then ok "cache de estaticos en main"; else fallo "cache de estaticos en main"; fi
+
+if hay_en_conf "listen 80;"; then ok "nginx vuelve a escuchar en el 80"; else fallo "nginx vuelve a escuchar en el 80"; fi
+
+if ! git -C "$REMOTO" grep -qE '^(<<<<<<<|>>>>>>>|\|\|\|\|\|\|\|)' main; then ok "sin marcas de conflicto en main"; else fallo "sin marcas de conflicto en main"; fi
+
+# Un merge tiene dos padres: rev-list --parents saca el commit y sus padres
+padres=$(git -C "$REMOTO" rev-list --no-walk --parents main | wc -w)
+if (( padres == 3 )); then ok "el ultimo commit de main es un merge"; else fallo "el ultimo commit de main es un merge"; fi
+
+if [[ $(git -C "$REMOTO" for-each-ref --format='%(refname)' refs/heads/) == refs/heads/main ]]; then ok "ramas de feature borradas del remoto"; else fallo "ramas de feature borradas del remoto"; fi
 
 echo
 if (( fallos == 0 )); then
