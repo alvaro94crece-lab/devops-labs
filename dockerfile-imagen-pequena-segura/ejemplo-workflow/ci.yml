@@ -1,0 +1,30 @@
+# Ejemplo de pipeline para esta imagen. No se ejecuta desde aqui: para usarlo,
+# copialo a .github/workflows/ en el repositorio de la aplicacion.
+#
+# Autor: Alvaro Blanco Garay
+name: imagen
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# El token del job solo puede leer el repositorio
+permissions:
+  contents: read
+
+jobs:
+  imagen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Revisar el Dockerfile con hadolint
+        run: docker run --rm -i hadolint/hadolint < app/Dockerfile
+
+      # Los tests van dentro del build: si fallan, no hay imagen
+      - name: Construir
+        run: docker build --build-arg VERSION="${GITHUB_SHA::7}" -t "existencias:${GITHUB_SHA::7}" app
+
+      - name: Comprobar la imagen
+        run: ./scripts/comprobar.sh "existencias:${GITHUB_SHA::7}"

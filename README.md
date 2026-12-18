@@ -7,3 +7,4 @@ Laboratorios de DevOps: contenedores, integración y despliegue continuo, infrae
 | Carpeta | De qué va |
 |---|---|
 | [git-equipo-ramas-conflictos](git-equipo-ramas-conflictos/README.md) | Reproducir un push --force que borra trabajo y recuperarlo con reflog, proteger main con un hook pre-receive, ramas de feature, conflictos con rebase y revertir un merge. Todo en local |
+| [dockerfile-imagen-pequena-segura](dockerfile-imagen-pequena-segura/README.md) | Diagnosticar una imagen de 1 GB que corre como root, lleva un token en una capa y no se para bien, y reescribirla con multi-stage, .dockerignore, usuario sin privilegios y healthcheck. Incluye un script que comprueba la imagen y un workflow de ejemplo |

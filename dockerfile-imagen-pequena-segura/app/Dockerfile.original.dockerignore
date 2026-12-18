@@ -1,0 +1,2 @@
+# El Dockerfile original no tenia .dockerignore. Este fichero, que solo se
+# aplica a Dockerfile.original, esta vacio a proposito para reproducirlo.

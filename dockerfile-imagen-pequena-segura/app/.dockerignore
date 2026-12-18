@@ -1,0 +1,7 @@
+# Se ignora todo y se deja pasar solo lo que hace falta para compilar.
+# Al reves (lista de lo prohibido) siempre se olvida algo.
+*
+!go.mod
+!go.sum
+!*.go
+!existencias.json

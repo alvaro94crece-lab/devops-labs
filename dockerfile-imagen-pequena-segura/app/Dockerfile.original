@@ -1,0 +1,9 @@
+# El Dockerfile que hay ahora en produccion. Funciona, y ese es el problema:
+# nadie lo ha vuelto a mirar.
+FROM golang:1.26-bookworm
+WORKDIR /app
+COPY . .
+RUN rm -f .env
+RUN go build -o api .
+EXPOSE 8080
+CMD ["sh", "arrancar.sh"]
