@@ -1,0 +1,83 @@
+# API de pedidos y su base de datos.
+# Antes del primer arranque: ./scripts/crear_secretos.sh
+#
+# Autor: Alvaro Blanco Garay
+name: pedidos
+
+# Rotacion de logs: por defecto Docker los guarda sin limite de tamano
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  api:
+    build: ./api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"     # solo desde esta maquina; delante, un proxy
+    environment:
+      PGHOST: db
+      PGUSER: api
+      PGDATABASE: tienda
+      PGPASSWORD_FILE: /run/secrets/clave_api
+    secrets:
+      - clave_api
+    networks:
+      - frontal
+      - datos
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/salud', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    logging: *logs
+
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tienda
+      POSTGRES_PASSWORD_FILE: /run/secrets/clave_admin
+    secrets:
+      - clave_admin
+      - clave_api                 # la lee 02-usuario-api.sh
+    volumes:
+      - datos-pg:/var/lib/postgresql/data
+      - ./db/inicio:/docker-entrypoint-initdb.d:ro
+    networks:
+      - datos
+    healthcheck:
+      # -h 127.0.0.1 es importante: ver el paso 6 del README
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "tienda"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+    stop_grace_period: 30s
+    mem_limit: 512m
+    logging: *logs
+
+networks:
+  frontal:
+  datos:
+    internal: true                # sin salida a Internet ni puertos publicados
+
+volumes:
+  datos-pg:
+
+secrets:
+  clave_admin:
+    file: ./secretos/clave_admin.txt
+  clave_api:
+    file: ./secretos/clave_api.txt

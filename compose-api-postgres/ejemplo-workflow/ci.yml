@@ -1,0 +1,45 @@
+# Ejemplo de pipeline para este montaje. No se ejecuta desde aqui: para usarlo,
+# copialo a .github/workflows/ en el repositorio de la aplicacion.
+#
+# Autor: Alvaro Blanco Garay
+name: compose
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  montaje:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Crear secretos de usar y tirar
+        run: ./scripts/crear_secretos.sh
+
+      - name: Validar el fichero
+        run: docker compose config --quiet
+
+      # --wait espera a que los healthchecks esten bien y falla si no llegan
+      - name: Levantar
+        run: docker compose up -d --build --wait --wait-timeout 120
+
+      - name: Comprobar
+        run: ./scripts/comprobar.sh
+
+      - name: Copia y restauracion
+        run: |
+          ./scripts/copia.sh
+          ./scripts/probar_copia.sh copias/*.dump
+
+      - name: Logs si algo ha fallado
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Desmontar
+        if: always()
+        run: docker compose down -v
