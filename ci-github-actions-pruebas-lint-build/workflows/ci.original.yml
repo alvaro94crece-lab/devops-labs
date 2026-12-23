@@ -1,0 +1,41 @@
+# Workflow que tenia el repositorio de precios cuando empieza el lab.
+# NO lo uses: esta aqui para analizarlo. Cada fallo se explica en el README.
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request_target:
+
+jobs:
+  todo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@master
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: 3.x
+
+      - name: Avisar
+        run: echo "Probando el cambio ${{ github.event.pull_request.title }}"
+
+      - name: Dependencias
+        run: |
+          pip install pytest pytest-cov ruff
+          pip install -e .
+
+      - name: Lint
+        run: ruff check .
+        continue-on-error: true
+
+      - name: Tests
+        run: pytest || true
+
+      - name: Imagen
+        run: |
+          docker login ghcr.io -u tienda-bot -p ${{ secrets.REGISTRY_TOKEN }}
+          docker build -t ghcr.io/tienda-example/precios:latest .
+          docker push ghcr.io/tienda-example/precios:latest

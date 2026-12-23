@@ -1,0 +1,151 @@
+# Pipeline de integracion continua del servicio de precios.
+#
+# Va en .github/workflows/ci.yml del repositorio de la aplicacion. En este lab
+# esta fuera de .github para que no se ejecute en el repositorio de los labs:
+# scripts/preparar_repo.sh lo copia a su sitio.
+#
+# Autor: Alvaro Blanco Garay
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Permisos minimos para todo el workflow. El job que publica pide lo suyo.
+permissions:
+  contents: read
+
+# Si subes otro commit a la misma PR, la ejecucion anterior se cancela.
+# En main no: cada commit de main tiene que dejar su imagen.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Instalar herramientas
+        run: make instalar
+
+      - name: ruff
+        run: make lint
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      # Si falla 3.11, que sigan las demas: asi se ve si el fallo es de una version
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Instalar
+        run: make instalar
+
+      - name: pytest con cobertura
+        run: make test
+
+      # Se sube aunque los tests fallen, que es justo cuando hace falta
+      - name: Guardar informes
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: informes-python-${{ matrix.python }}
+          path: informes/
+          retention-days: 7
+
+  imagen:
+    needs: [lint, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Construir
+        run: make build ETIQUETA="${GITHUB_SHA::12}"
+
+      - name: Prueba de humo
+        run: make humo ETIQUETA="${GITHUB_SHA::12}"
+
+      # Se guarda la imagen probada para publicar exactamente esa, sin reconstruir
+      - name: Exportar la imagen
+        run: docker save "precios:${GITHUB_SHA::12}" | gzip > imagen.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imagen
+          path: imagen.tar.gz
+          retention-days: 1
+
+  # Un solo check que resume los demas. Es el que se marca como obligatorio en
+  # la regla de main: asi no hay que tocar la regla si cambia la matriz.
+  resultado:
+    if: always()
+    needs: [lint, test, imagen]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Comprobar que todo ha ido bien
+        env:
+          RESULTADOS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "resultados: $RESULTADOS"
+          for r in $RESULTADOS; do
+            [ "$r" = success ] || exit 1
+          done
+
+  publicar:
+    # Solo con un push a main del propio repositorio, nunca desde una PR
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: imagen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: imagen
+
+      - name: Subir a GitHub Container Registry
+        env:
+          REGISTRO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROPIETARIO: ${{ github.repository_owner }}
+        run: |
+          # El registro solo admite minusculas
+          destino="ghcr.io/${PROPIETARIO,,}/precios"
+          corta="${GITHUB_SHA::12}"
+          gunzip -c imagen.tar.gz | docker load
+          echo "$REGISTRO_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "precios:$corta" "$destino:$corta"
+          docker tag "precios:$corta" "$destino:main"
+          docker push "$destino:$corta"
+          docker push "$destino:main"
+          docker logout ghcr.io

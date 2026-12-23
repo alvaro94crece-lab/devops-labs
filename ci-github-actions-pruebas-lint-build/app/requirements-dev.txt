@@ -1,0 +1,6 @@
+# Herramientas de desarrollo y CI, con version fija. Si se dejan sueltas, un
+# lunes sale una version nueva de ruff con una regla mas y el pipeline se pone
+# rojo sin que nadie haya tocado el codigo.
+pytest==9.1.1
+pytest-cov==7.1.0
+ruff==0.17.8

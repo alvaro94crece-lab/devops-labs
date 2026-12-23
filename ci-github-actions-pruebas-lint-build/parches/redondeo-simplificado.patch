@@ -1,0 +1,24 @@
+diff --git a/precios/calculo.py b/precios/calculo.py
+index 4d5527a..d74a7a3 100644
+--- a/precios/calculo.py
++++ b/precios/calculo.py
+@@ -4,6 +4,7 @@ Todo se calcula con Decimal. Con float, 2.675 se guarda como
+ 2.67499999... y round() lo deja en 2.67: un centimo menos en la factura.
+ """
+ 
++import os
+ from decimal import ROUND_HALF_UP, Decimal
+ 
+ CENTIMO = Decimal("0.01")
+@@ -27,8 +28,9 @@ class PrecioError(ValueError):
+ 
+ 
+ def redondear(importe: Decimal) -> Decimal:
+-    """Redondeo comercial a centimos: 0,005 sube."""
+-    return importe.quantize(CENTIMO, rounding=ROUND_HALF_UP)
++    """Redondeo a centimos."""
++    # Mas sencillo y mas rapido que quantize
++    return Decimal(str(round(float(importe), 2)))
+ 
+ 
+ def base_linea(precio_unitario: str, unidades: int) -> Decimal:

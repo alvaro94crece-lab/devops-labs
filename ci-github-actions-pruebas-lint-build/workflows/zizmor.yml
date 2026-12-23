@@ -1,0 +1,13 @@
+# Configuracion de zizmor para este repositorio (va en .github/zizmor.yml).
+#
+# Por defecto zizmor exige fijar todas las acciones por hash de commit. Aqui se
+# aceptan etiquetas (@v5) para las acciones oficiales de GitHub y se exige hash
+# para cualquier otra. Es una decision consciente: ver el paso 6 del README.
+#
+# Autor: Alvaro Blanco Garay
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "actions/*": ref-pin
+        "*": hash-pin
