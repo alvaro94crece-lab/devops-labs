@@ -1,0 +1,5 @@
+---
+# web2 recibe además las subidas de fotos del catálogo desde la trastienda,
+# así que admite peticiones más grandes y más conexiones.
+web_client_max_body_size: 20m
+web_worker_connections: 2048

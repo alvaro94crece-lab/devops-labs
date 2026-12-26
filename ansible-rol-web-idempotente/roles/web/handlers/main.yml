@@ -1,0 +1,10 @@
+---
+# Los handlers solo se ejecutan si alguna tarea los ha avisado (notify) y
+# además ha cambiado algo. Se ejecutan una sola vez, al final del bloque de
+# roles, aunque los avisen diez tareas.
+
+- name: Recargar nginx
+  ansible.builtin.service:
+    name: nginx
+    # reload: nginx relee la configuración sin cortar las conexiones abiertas.
+    state: reloaded

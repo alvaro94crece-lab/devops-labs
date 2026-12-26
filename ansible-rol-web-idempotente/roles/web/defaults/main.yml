@@ -1,0 +1,20 @@
+---
+# Valores por defecto del rol web. Son los de prioridad más baja: cualquier
+# group_vars, host_vars o -e en la línea de comandos los pisa.
+
+# Carpeta con la web estática de la tienda.
+web_raiz: /var/www/tienda
+web_titulo: Tienda
+
+# Dónde está la API de pedidos (red interna). nginx le pasa lo que llegue a /api/.
+web_api_backend: "10.0.0.20:8080"
+
+# Clave que nginx añade al hablar con la API. Sin valor por defecto a
+# propósito: tiene que venir del vault (ver group_vars/web/).
+web_api_key: ""
+
+# Tamaño máximo de una petición (subidas). Formato de nginx: 10m, 512k...
+web_client_max_body_size: 10m
+
+# Conexiones simultáneas por proceso worker. 768 es lo que trae Ubuntu.
+web_worker_connections: 768

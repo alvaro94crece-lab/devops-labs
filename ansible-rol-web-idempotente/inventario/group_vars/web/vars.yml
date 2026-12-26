@@ -1,0 +1,7 @@
+---
+# Variables comunes a todos los servidores del grupo web.
+# Las secretas viven en vault.yml (cifrado) con el prefijo vault_, y aquí se
+# referencian. Así un grep de web_api_key te dice de dónde sale sin descifrar nada.
+web_titulo: Tienda online (entorno de pruebas)
+web_api_backend: "10.0.0.20:8080"
+web_api_key: "{{ vault_web_api_key }}"

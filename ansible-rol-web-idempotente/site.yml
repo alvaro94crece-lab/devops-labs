@@ -1,0 +1,24 @@
+---
+# Playbook principal: aplica el rol web a los servidores del grupo web.
+#
+# serial: 1 va de uno en uno. Si un servidor falla, max_fail_percentage: 0
+# detiene el despliegue y los que quedan no se tocan, así que la tienda sigue
+# atendiendo con ellos.
+
+- name: Servidores web de la tienda
+  hosts: web
+  become: true
+  serial: 1
+  max_fail_percentage: 0
+
+  roles:
+    - web
+
+  post_tasks:
+    # Los handlers del rol ya se han ejecutado al llegar aquí.
+    - name: Comprobar que la web responde en el propio servidor
+      ansible.builtin.uri:
+        url: http://127.0.0.1/
+        return_content: true
+      register: portada
+      failed_when: inventory_hostname not in portada.content

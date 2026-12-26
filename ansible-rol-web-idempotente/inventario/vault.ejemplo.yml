@@ -1,0 +1,5 @@
+---
+# Plantilla del fichero de secretos. Cópiala a group_vars/web/vault.yml,
+# cambia el valor y cífrala con ansible-vault (paso 7 del README).
+# Este valor es de ejemplo y no sirve para nada.
+vault_web_api_key: "CLAVE-DE-EJEMPLO-NO-REAL-0001"

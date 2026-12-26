@@ -1,0 +1,99 @@
+---
+# Tareas del rol web: nginx sirviendo la tienda y haciendo de proxy hacia la
+# API. Cada tarea describe un estado ("nginx instalado", "este fichero con este
+# contenido") y no una acción, por eso se puede lanzar las veces que haga falta.
+
+- name: Comprobar que hay clave para la API
+  ansible.builtin.assert:
+    that: web_api_key | length > 0
+    fail_msg: "web_api_key está vacía. ¿Has creado group_vars/web/vault.yml?"
+    quiet: true
+
+- name: Instalar nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+    # Solo refresca la lista de paquetes si tiene más de una hora.
+    cache_valid_time: 3600
+
+- name: Ocultar la versión de nginx en cabeceras y páginas de error
+  ansible.builtin.lineinfile:
+    path: /etc/nginx/nginx.conf
+    # Busca la línea, comentada o no. Si existe la sustituye; si no, la añade
+    # detrás de "http {". Nunca deja dos.
+    regexp: '^\s*#?\s*server_tokens'
+    line: "\tserver_tokens off;"
+    insertafter: '^http \{'
+  notify: Recargar nginx
+
+- name: Ajustar conexiones por worker
+  ansible.builtin.lineinfile:
+    path: /etc/nginx/nginx.conf
+    regexp: '^\s*worker_connections'
+    line: "\tworker_connections {{ web_worker_connections }};"
+  notify: Recargar nginx
+
+- name: Crear la carpeta de la web
+  ansible.builtin.file:
+    path: "{{ web_raiz }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Página de inicio
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: "{{ web_raiz }}/index.html"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Fragmento con la clave de la API
+  ansible.builtin.template:
+    src: tienda-api.conf.j2
+    dest: /etc/nginx/snippets/tienda-api.conf
+    owner: root
+    group: root
+    # Solo root lo lee. El proceso maestro de nginx corre como root y es el
+    # que lee la configuración, así que no hace falta más.
+    mode: "0600"
+  # Ni el diff de --diff ni la salida de la tarea deben enseñar la clave.
+  diff: false
+  no_log: true
+  notify: Recargar nginx
+
+- name: Sitio de la tienda
+  ansible.builtin.template:
+    src: tienda.conf.j2
+    dest: /etc/nginx/sites-available/tienda
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recargar nginx
+
+- name: Activar el sitio de la tienda
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/tienda
+    dest: /etc/nginx/sites-enabled/tienda
+    state: link
+  notify: Recargar nginx
+
+- name: Quitar el sitio por defecto
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Recargar nginx
+
+- name: Comprobar la configuración de nginx
+  ansible.builtin.command: nginx -t
+  # nginx -t no cambia nada; sin esto Ansible lo contaría como "changed"
+  # en cada pasada y nunca verías un changed=0.
+  changed_when: false
+
+- name: Arrancar nginx y dejarlo activado al inicio
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

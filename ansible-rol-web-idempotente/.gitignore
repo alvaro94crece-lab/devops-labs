@@ -1,0 +1,4 @@
+entorno/claves/
+.vault_pass
+known_hosts
+*.retry

@@ -1,0 +1,44 @@
+---
+# Traducción literal de preparar_web.sh a Ansible, como la haría alguien que
+# empieza: cada línea del script pasa a ser una tarea shell. Funciona la
+# primera vez y tiene los mismos problemas que el script. Se usa en los
+# pasos 3 y 4 del lab para verlos.
+#
+# Autor: Alvaro Blanco Garay
+
+- name: Montar servidores web (versión ingenua)
+  hosts: web
+  become: true
+  tasks:
+    - name: Instalar nginx
+      ansible.builtin.shell: apt-get update && apt-get install -y nginx
+
+    - name: Ocultar la versión de nginx
+      ansible.builtin.shell: sed -i '/http {/a \        server_tokens off;' /etc/nginx/nginx.conf
+
+    - name: Página de inicio
+      ansible.builtin.shell: mkdir -p /var/www/tienda && echo "<h1>Tienda</h1>" > /var/www/tienda/index.html
+
+    - name: Sitio de la tienda
+      ansible.builtin.shell: |
+        cat > /etc/nginx/sites-available/tienda <<FIN
+        server {
+            listen 80 default_server;
+            root /var/www/tienda;
+            client_max_body_size 10m;
+
+            location /api/ {
+                proxy_pass http://10.0.0.20:8080/;
+                proxy_set_header X-Api-Key "CLAVE-DE-EJEMPLO-NO-REAL-0001";
+            }
+        }
+        FIN
+
+    - name: Activar el sitio
+      ansible.builtin.shell: ln -s /etc/nginx/sites-available/tienda /etc/nginx/sites-enabled/tienda
+
+    - name: Quitar el sitio por defecto
+      ansible.builtin.shell: rm -f /etc/nginx/sites-enabled/default
+
+    - name: Reiniciar nginx
+      ansible.builtin.shell: service nginx restart

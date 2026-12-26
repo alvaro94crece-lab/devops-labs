@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  author: Alvaro Blanco Garay
+  description: nginx para la web de la tienda y proxy hacia su API
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+dependencies: []

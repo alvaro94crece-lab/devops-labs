@@ -1,0 +1,30 @@
+# Dos servidores web de la tienda para practicar con Ansible.
+# El SSH y el HTTP de cada uno se publican solo en 127.0.0.1, con puertos
+# distintos, porque los dos contenedores viven en la misma máquina.
+#
+# Autor: Alvaro Blanco Garay
+
+name: lab-ansible
+
+services:
+  web1:
+    build: .
+    image: lab-ansible-servidor
+    hostname: web1
+    container_name: web1
+    # init: true pone un proceso init mínimo como PID 1 que recoge los procesos
+    # huérfanos. Sin él, cada reinicio de nginx deja zombis por ahí.
+    init: true
+    ports:
+      - "127.0.0.1:2221:22"
+      - "127.0.0.1:8081:80"
+
+  web2:
+    build: .
+    image: lab-ansible-servidor
+    hostname: web2
+    container_name: web2
+    init: true
+    ports:
+      - "127.0.0.1:2222:22"
+      - "127.0.0.1:8082:80"
