@@ -1,0 +1,11 @@
+# Herramientas del lab, con versión fija. Las salidas del README son de estas versiones.
+#   python3 -m venv .venv && . .venv/bin/activate && pip install -r herramientas.txt
+#
+# checkov NO va aquí: depende de bc-detect-secrets, una copia modificada de
+# detect-secrets que se instala en el mismo módulo (detect_secrets) y lo pisa.
+# Se instala aparte, con pipx o en otro entorno virtual (ver README, paso 1).
+bandit==1.9.4
+detect-secrets==1.5.0
+pip-audit==2.10.1
+semgrep==1.190.0
+git-filter-repo==2.47.0

@@ -1,0 +1,7 @@
+# Dependencias directas de la API. Se editan aquí; requirements.txt se
+# regenera a partir de este fichero (ver paso 9 del README).
+Flask
+requests
+PyYAML
+boto3
+gunicorn

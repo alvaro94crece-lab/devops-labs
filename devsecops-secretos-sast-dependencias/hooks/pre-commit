@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+#
+# pre-commit - no deja hacer un commit que añade un secreto
+#
+# Instalación (desde la raíz del repositorio de la app):
+#   cp RUTA_DEL_LAB/hooks/pre-commit .git/hooks/pre-commit
+#   chmod +x .git/hooks/pre-commit
+#
+# Pasa detect-secrets-hook sobre los ficheros que van en el commit y los
+# compara con .secrets.baseline: lo que ya está en la baseline (revisado y
+# marcado como falso positivo) no bloquea; cualquier cosa nueva, sí.
+#
+# Es una ayuda en el puesto de cada uno, no un control: se salta con
+# "git commit --no-verify". El control de verdad es el mismo análisis en CI.
+#
+# Autor: Alvaro Blanco Garay
+
+set -euo pipefail
+
+if ! command -v detect-secrets-hook >/dev/null 2>&1; then
+    echo "pre-commit: falta detect-secrets (pip install detect-secrets)" >&2
+    exit 1
+fi
+
+if [[ ! -f .secrets.baseline ]]; then
+    echo "pre-commit: no hay .secrets.baseline; créala con 'detect-secrets scan --no-verify > .secrets.baseline'" >&2
+    exit 1
+fi
+
+# Ficheros añadidos, copiados o modificados en este commit (no los borrados).
+# -z y mapfile -d '' para que no se rompa con espacios en los nombres.
+mapfile -d '' ficheros < <(git diff --cached --name-only --diff-filter=ACM -z)
+
+if [[ ${#ficheros[@]} -eq 0 ]]; then
+    exit 0
+fi
+
+detect-secrets-hook --no-verify --baseline .secrets.baseline "${ficheros[@]}"

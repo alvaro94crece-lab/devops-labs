@@ -1,0 +1,6 @@
+# Reglas para git filter-repo --replace-text.
+# Una regla por línea: patrón==>texto nuevo. Con "regex:" delante, el patrón
+# es una expresión regular. Se usan patrones y no el secreto literal para no
+# volver a dejarlo escrito en otro fichero del repositorio.
+regex:(AWS_ACCESS_KEY_ID = )"AKIA[0-9A-Z]{16}"==>\1""
+regex:(AWS_SECRET_ACCESS_KEY = )"[^"]+"==>\1""

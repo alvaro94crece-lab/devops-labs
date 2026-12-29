@@ -1,0 +1,23 @@
+# Generado con: pip install -r requirements.in && pip freeze
+# Fija TODAS las dependencias, también las indirectas (urllib3, botocore...).
+# No se edita a mano: se regenera y se revisa el diff.
+blinker==1.9.0
+boto3==1.45.9
+botocore==1.45.9
+certifi==2026.11.20
+charset-normalizer==3.5.3
+click==8.5.1
+Flask==3.1.3
+gunicorn==27.0.1
+idna==3.22
+itsdangerous==2.2.0
+Jinja2==3.1.6
+jmespath==1.1.0
+MarkupSafe==3.0.4
+python-dateutil==4.0.0
+PyYAML==6.0.5
+requests==2.34.2
+s3transfer==0.19.5
+tzdata==2026.6
+urllib3==2.8.1
+Werkzeug==3.1.9

@@ -1,0 +1,43 @@
+# Workflow de ejemplo: los mismos análisis del lab en cada push y cada PR.
+#
+# Está aquí y no en .github/workflows para que no se ejecute en este
+# repositorio de labs. Para usarlo en el repositorio de la API:
+#   - copia este fichero a .github/workflows/seguridad.yml
+#   - copia scripts/analizar.sh, reglas-semgrep/ y herramientas.txt del lab
+#     a una carpeta seguridad/ del repositorio (seguridad/scripts/analizar.sh,
+#     seguridad/reglas-semgrep/tienda.yml, seguridad/herramientas.txt)
+#   - sube también .secrets.baseline a la raíz
+name: seguridad
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# El job solo necesita leer el código. Si alguien mete un paso malicioso en
+# una PR, el token que recibe no puede escribir en el repositorio.
+permissions:
+  contents: read
+
+jobs:
+  analisis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # No dejar el token guardado en .git/config para los pasos siguientes.
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Instalar herramientas (versiones fijas)
+        run: |
+          pip install -r seguridad/herramientas.txt
+          # checkov en su propio entorno: trae su copia de detect-secrets.
+          pipx install checkov==3.4.20
+
+      - name: Secretos, SAST, reglas propias, dependencias y Dockerfile
+        run: seguridad/scripts/analizar.sh .

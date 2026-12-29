@@ -1,0 +1,45 @@
+# Reglas propias de semgrep para el código de la tienda.
+#
+# bandit trae sus reglas y no se pueden ampliar fácilmente. Con semgrep se
+# escriben patrones que se parecen al propio código, y sirven para cosas que
+# solo tienen sentido en este proyecto o que las herramientas genéricas no ven.
+#
+# Pruebas de las reglas: tienda.py (mismo nombre, misma carpeta).
+#   semgrep --test reglas-semgrep/
+rules:
+  - id: tienda-secreto-con-valor-por-defecto
+    # La contraseña de la base de datos estaba como valor por defecto de
+    # os.environ.get. bandit no la ve (no es una variable llamada "password")
+    # y detect-secrets solo la ve si va dentro de una URL con usuario:clave@.
+    # Un token suelto de 10 caracteres sin entropía alta se le escapa.
+    message: >-
+      $NOMBRE tiene un valor por defecto escrito en el código. Si es un
+      secreto, queda en el repositorio y en la imagen. Usa os.environ[$NOMBRE]
+      para que la aplicación falle al arrancar si falta.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern-either:
+          - pattern: os.environ.get($NOMBRE, $DEFECTO)
+          - pattern: os.getenv($NOMBRE, $DEFECTO)
+      - metavariable-regex:
+          metavariable: $NOMBRE
+          regex: (?i).*(pass|token|secret|clave|api_key|database_url).*
+      # Solo cuenta si el valor por defecto es una cadena no vacía.
+      - metavariable-regex:
+          metavariable: $DEFECTO
+          regex: ^["'].+["']$
+
+  - id: tienda-sql-construido-con-texto
+    # Lo mismo que B608 de bandit, pero solo en llamadas a execute(), que
+    # es donde importa, y cubriendo los tres estilos de pegar texto.
+    message: >-
+      Consulta SQL construida pegando texto. Pasa los valores como
+      parámetros: cur.execute("... WHERE x = ?", (valor,))
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: $CUR.execute(f"...", ...)
+      - pattern: $CUR.execute($A + $B, ...)
+      - pattern: $CUR.execute("...".format(...), ...)
+      - pattern: $CUR.execute("..." % $X, ...)
