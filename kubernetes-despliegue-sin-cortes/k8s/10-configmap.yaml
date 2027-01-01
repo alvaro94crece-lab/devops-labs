@@ -1,0 +1,12 @@
+# Configuración de la API, fuera de la imagen. Lo mismo vale para pruebas y
+# producción cambiando solo este objeto.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: tienda
+data:
+  NOMBRE_TIENDA: tienda-demo
+  DB_HOST: postgres.tienda.svc.cluster.local
+  ARRANQUE_SEG: "10"
+  PEDIDOS_DEMO: "12"

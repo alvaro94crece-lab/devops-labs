@@ -1,0 +1,17 @@
+# Nombre fijo (api.tienda.svc.cluster.local) e IP virtual delante de los pods.
+# Reparte solo entre los pods Ready que casan con el selector.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: tienda
+  labels:
+    app.kubernetes.io/name: tienda-api
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: tienda-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

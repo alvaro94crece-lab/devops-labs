@@ -1,0 +1,111 @@
+# La API de pedidos como Deployment: tres réplicas, actualización sin cortes,
+# health checks, recursos y contenedor sin privilegios.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: tienda
+  labels:
+    app.kubernetes.io/name: tienda-api
+spec:
+  replicas: 3
+  # Cuántos ReplicaSets antiguos se guardan para poder hacer rollback.
+  revisionHistoryLimit: 5
+  # Si un rollout no avanza en 60 s, el Deployment se marca como fallido
+  # (condición Progressing=False, ProgressDeadlineExceeded). No deshace nada
+  # solo: avisa, para que lo vea una persona o el pipeline.
+  progressDeadlineSeconds: 60
+  # Un pod nuevo tiene que estar Ready al menos 5 s seguidos antes de contar
+  # como disponible. Filtra los que arrancan y se caen enseguida.
+  minReadySeconds: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tienda-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1          # como mucho un pod de más durante la actualización
+      maxUnavailable: 0    # nunca menos de 3 pods disponibles
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tienda-api
+    spec:
+      # Tiempo total que tiene el pod para pararse (preStop incluido) antes
+      # de que le llegue un SIGKILL.
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: tienda-api:1.0.0
+          # Las imágenes se cargan a mano en el nodo (no hay registro).
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: api-config
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:        # lo que el scheduler reserva en el nodo
+              cpu: 50m
+              memory: 32Mi
+            limits:          # memoria: si la pasa, el kernel mata el proceso (OOMKilled)
+              memory: 64Mi
+          # startupProbe: mientras no pase, las otras dos no se ejecutan.
+          # Da hasta 15 x 2 s = 30 s para arrancar sin que la liveness lo mate.
+          startupProbe:
+            httpGet:
+              path: /cgi-bin/vivo
+              port: http
+            periodSeconds: 2
+            failureThreshold: 15
+          # readinessProbe: decide si el pod recibe tráfico del Service.
+          # Si falla, el pod sale de los endpoints, pero no se reinicia.
+          readinessProbe:
+            httpGet:
+              path: /cgi-bin/listo
+              port: http
+            periodSeconds: 3
+            timeoutSeconds: 1
+            failureThreshold: 2
+          # livenessProbe: decide si el contenedor está colgado.
+          # Si falla 3 veces seguidas, el kubelet lo reinicia.
+          livenessProbe:
+            httpGet:
+              path: /cgi-bin/vivo
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 1
+            failureThreshold: 3
+          lifecycle:
+            # Al borrar un pod, quitarlo de los endpoints y mandarle SIGTERM
+            # ocurren a la vez. Esperar 5 s da tiempo a que kube-proxy deje de
+            # enviarle conexiones antes de que el proceso se pare.
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: secreto
+              mountPath: /etc/tienda/secreto
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 10Mi
+        - name: secreto
+          secret:
+            secretName: api-secreto
+            defaultMode: 0440

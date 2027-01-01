@@ -1,0 +1,8 @@
+#!/bin/sh
+# Liveness: ¿el proceso sigue respondiendo? No mira dependencias externas.
+# Autor: Alvaro Blanco Garay
+
+if [ -f /tmp/bloqueado ]; then
+    sleep 3600
+fi
+printf 'Content-Type: text/plain\r\n\r\nvivo\n'

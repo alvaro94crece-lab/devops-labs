@@ -1,0 +1,24 @@
+# Lo que dejó el compañero: la API de pedidos como un Pod suelto.
+# Funciona, pero tiene todos los problemas del escenario. No lo copies.
+# No lleva namespace: se aplica con -n para poder probarlo en dos sitios.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api-pedidos
+  labels:
+    app: api-pedidos
+spec:
+  containers:
+    - name: api
+      image: tienda-api:1.0.0
+      # La configuración escrita a mano dentro del manifiesto.
+      env:
+        - name: DB_HOST
+          value: postgres.tienda.svc.cluster.local
+        - name: NOMBRE_TIENDA
+          value: tienda-demo
+        - name: ARRANQUE_SEG
+          value: "10"
+      ports:
+        - containerPort: 8080
+      # Sin resources, sin probes, sin securityContext.

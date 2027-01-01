@@ -1,0 +1,14 @@
+#!/bin/sh
+# Devuelve una respuesta de ejemplo con la versión y el pod que contesta.
+# El httpd de busybox hereda el entorno del contenedor, así que aquí se ven
+# las variables que vienen del ConfigMap.
+# Autor: Alvaro Blanco Garay
+
+if [ -f /tmp/bloqueado ]; then
+    # Simula un proceso colgado: no contesta nunca.
+    sleep 3600
+fi
+
+printf 'Content-Type: application/json\r\n\r\n'
+printf '{"version":"%s","pod":"%s","tienda":"%s","pedidos_pendientes":%s}\n' \
+    "$VERSION" "$(hostname)" "${NOMBRE_TIENDA:-sin-nombre}" "${PEDIDOS_DEMO:-0}"

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Readiness: ¿puede atender pedidos? Comprueba que tiene la configuración de
+# la base de datos que necesita su versión.
+#
+# Hasta la 1.1 la API lee DB_HOST. La 1.2 cambió a DB_URL y nadie actualizó el
+# ConfigMap: arranca, pero no puede trabajar, y lo dice aquí con un 503.
+# Autor: Alvaro Blanco Garay
+
+if [ -f /tmp/bloqueado ]; then
+    sleep 3600
+fi
+
+case "$VERSION" in
+    1.2.*) necesita=DB_URL ;;
+    *)     necesita=DB_HOST ;;
+esac
+
+eval "valor=\${$necesita:-}"
+if [ -z "$valor" ]; then
+    printf 'HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/plain\r\n\r\n'
+    printf 'no listo: falta la variable %s\n' "$necesita"
+    echo "tienda-api $VERSION: /listo -> 503, falta $necesita" >&2
+    exit 0
+fi
+printf 'Content-Type: text/plain\r\n\r\nlisto\n'

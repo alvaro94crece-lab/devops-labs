@@ -1,0 +1,6 @@
+#!/bin/sh
+# Solo para el lab: deja el pod "colgado" para ver actuar a la liveness probe.
+# Autor: Alvaro Blanco Garay
+
+touch /tmp/bloqueado
+printf 'Content-Type: text/plain\r\n\r\nbloqueado: %s\n' "$(hostname)"

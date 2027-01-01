@@ -1,0 +1,46 @@
+# Un cliente que pide /cgi-bin/pedidos al Service cinco veces por segundo y
+# apunta cada respuesta. Con sus logs se cuenta cuántas peticiones fallan
+# durante una actualización (scripts/contar_fallos.sh).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cliente
+  namespace: tienda
+  labels:
+    app.kubernetes.io/name: cliente-trafico
+spec:
+  # El bucle de sh no atiende SIGTERM; sin esto tardaría 30 s en borrarse.
+  terminationGracePeriodSeconds: 2
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: cliente
+      image: busybox:1.36
+      imagePullPolicy: IfNotPresent
+      command:
+        - sh
+        - -c
+        - |
+          while true; do
+            if r=$(wget -q -T 2 -O - http://api/cgi-bin/pedidos 2>&1); then
+              v=$(echo "$r" | sed 's/.*"version":"\([^"]*\)".*"pod":"\([^"]*\)".*/\1 \2/')
+              echo "$(date +%T) OK $v"
+            else
+              echo "$(date +%T) FALLO $r"
+            fi
+            sleep 0.2
+          done
+      resources:
+        requests:
+          cpu: 10m
+          memory: 8Mi
+        limits:
+          memory: 16Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]

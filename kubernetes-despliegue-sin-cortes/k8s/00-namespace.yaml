@@ -1,0 +1,11 @@
+# Todo el lab vive en este namespace: se borra entero al final.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tienda
+  labels:
+    # Pod Security Admission: rechaza pods que no cumplan el perfil
+    # "restricted" (root, privilegios, capacidades...). Con "warn" solo avisa;
+    # aquí se usa "enforce" para que el clúster haga de policía.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
